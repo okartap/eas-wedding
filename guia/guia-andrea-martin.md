@@ -120,3 +120,12 @@ Un punto pequeño arriba a la derecha (frente al interruptor de modo claro/oscur
 
 ## Historial de novedades
 - 14/11/2026: agenda con añadido rápido y avisos al iPhone; proveedores con historial de tarifas; Inicio con días desplegables; calendario que no salta al cambiar de mes; logo con marca; diario por boda y diario general, con nota opcional al completar cualquier tarea; subida de dosieres a Drive desde la app, con «Ver dosier aquí» y «Abrir en Drive»; punto de conexión (verde/rojo/ámbar); toda la app centrada; pantalla de acceso con persona y PIN, cerrar sesión y reinicio de PIN; **confirmación en todos los borrados** y reconexión de Drive más cómoda; modo claro por defecto con interruptor sol/luna arriba a la izquierda; icono con el logo original; ficha de boda con teléfono y DNI de los dos novios (sin email), tipo de ceremonia, lugar y hora de ceremonia y de celebración, número de invitados y proveedores contratados con casillas y ficha por proveedor.
+
+## Novedades (comentarios de Martin)
+
+- **Grupo de música**: la antigua categoría «Música en directo» se llama ahora «Grupo de música». Cada grupo lleva una etiqueta **Para: Cóctel / Barra libre / Ambos**. En la boda, «Grupo música cóctel» solo ofrece los grupos de cóctel o ambos (y los sin etiqueta); «barra libre», igual con barra libre.
+- **Grupo música iglesia**: categoría nueva de proveedores, enlazada con «Música iglesia» de la boda.
+- **Cobro del 50 % restante**: en los hitos hay una opción que crea 3 avisos (faltan 7, 3 y 1 día). Al marcar uno como cobrado, se cierran los tres. Ya no existe el cobro de «una semana después».
+- **Feedback y cierre con los novios**: queda como tarea aparte una semana después de la boda.
+- **Bodas ya celebradas**: dejan de aparecer en Inicio (lista) una semana después de la boda; siguen consultables en el calendario, con el día en tono suave.
+- **Pendiente importante**: revisar los contratos para que digan lo mismo (50 % al contratar; 50 % la semana de la boda o el día antes como máximo).
