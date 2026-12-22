@@ -10,9 +10,11 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const todayISO = () => iso(new Date());
 const dt = i => new Date(i + 'T12:00:00');
 const addDays = (i, n) => { const d = dt(i); d.setDate(d.getDate() + n); return iso(d); };
-const addMonths = (i, n) => { const d = dt(i); d.setMonth(d.getMonth() + n); return iso(d); };
+const addMonths = (i, n) => { const d = dt(i), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 const fmtDate = (i, o = { day: 'numeric', month: 'long', year: 'numeric' }) => i ? dt(i).toLocaleDateString('es-ES', o) : '';
-const parseNum = v => { if (v === '' || v == null) return NaN; const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return n; };
+// Número escrito a la española o con punto decimal: «1.250,50», «120,50» y «120.50» dan lo que se espera.
+const numEs = v => { if (typeof v === 'number') return v; v = String(v ?? '').trim().replace(/[€\s]/g, ''); if (!v) return NaN; if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.'); return /^-?\d*\.?\d+$/.test(v) ? parseFloat(v) : NaN; };
+const parseNum = v => (v === '' || v == null) ? NaN : numEs(v);
 const fmtMoney = n => isNaN(n) ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + ' €';
 const USERS = ['Andrea', 'Martin'];
 const LOGO = 'icons/logo.png';
@@ -108,8 +110,15 @@ function defaults() {
     plantillas: [{ id: 'base', nombre: 'Servicios de wedding planner', texto: TPL_BASE }] };
 }
 let db;
+const LISTAS = ['bodas', 'tareas', 'contratos', 'notas', 'historial', 'proveedores', 'tarifas', 'diario', 'plantillas'];
+// Deja cada lista como lista y el perfil como objeto, para que una copia dañada no rompa la app.
+function normalizar(d) { const o = Object.assign(defaults(), d); LISTAS.forEach(k => { if (!Array.isArray(o[k])) o[k] = defaults()[k]; }); if (!o.profile || typeof o.profile !== 'object' || Array.isArray(o.profile)) o.profile = defaults().profile; return o; }
 function load() {
-  try { const r = localStorage.getItem(KEY); if (r) { db = Object.assign(defaults(), JSON.parse(r)); return; } } catch (e) { }
+  let r = null;
+  try { r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); if (d && typeof d === 'object' && !Array.isArray(d)) { db = normalizar(d); return; } throw 0; } } catch (e) {
+    // Datos ilegibles: se conserva el original aparte antes de empezar en blanco.
+    try { if (r) localStorage.setItem(KEY + '.dañado', r); } catch (x) { }
+  }
   db = defaults();
 }
 function localSave() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('No se pudo guardar (almacenamiento lleno)'); } }
@@ -374,7 +383,7 @@ const MODO = ['Finca', 'Mesa dulce'];
 const MANUAL = ['Restaurante']; // el importe del menú se escribe a mano, sin elegir tarifas
 const IVA_PCT = 21;
 const ivaTxt = x => (x && x.mas ? ' + IVA ' + IVA_PCT + ' %' : '');
-const numP = v => { if (typeof v === 'number') return isFinite(v) ? v : 0; const n = parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const numP = v => { const n = numEs(v); return isFinite(n) ? n : 0; };
 const imp0 = x => numP(x && x.importe);
 const detPersona = (c, x) => {
   const cf = PERSONA_CFG[c], t = [];
@@ -515,7 +524,7 @@ function provBodaForm(bid, i, opt = {}) {
       const v = f['s_' + k], t = tarifaOf(v);
       if (v === '__otro') {
         if (!f['v_' + k] && !(persona() && !numP(f[nk]))) { toast('Falta el importe de «' + label + '». No se ha marcado'); e.target['v_' + k].focus(); return; }
-        if (f['v_' + k] && (isNaN(parseFloat(f['v_' + k].replace(/\./g, '').replace(',', '.'))) || numP(f['v_' + k]) < 0)) { toast('El importe de «' + label + '» no es válido. No se ha marcado'); e.target['v_' + k].focus(); return; }
+        if (f['v_' + k] && (isNaN(numEs(f['v_' + k])) || numP(f['v_' + k]) < 0)) { toast('El importe de «' + label + '» no es válido. No se ha marcado'); e.target['v_' + k].focus(); return; }
       }
       const val = getVal(f, k);
       if (nk) {
@@ -526,7 +535,7 @@ function provBodaForm(bid, i, opt = {}) {
       }
       out[k] = String(val || '').replace('.', ','); out[k + 'T'] = v; out[k + 'D'] = t ? (t.concepto || '') : (v === '__otro' ? f['d_' + k] : '');
     }
-    if (persona0) { if (f.extra && (isNaN(parseFloat(f.extra.replace(/\./g, '').replace(',', '.'))) || numP(f.extra) < 0)) { toast('Revisa «Otros importes»: no es un número válido. No se ha marcado'); e.target.extra.focus(); return; } out.extra = f.extra; }
+    if (persona0) { if (f.extra && (isNaN(numEs(f.extra)) || numP(f.extra) < 0)) { toast('Revisa «Otros importes»: no es un número válido. No se ha marcado'); e.target.extra.focus(); return; } out.extra = f.extra; }
     const base = calcP(f), imp = calcT(f);
     if (f.tel && f.tel.replace(/\D/g, '').length < 6 && /^[\d\s+()-]+$/.test(f.tel)) { toast('El teléfono parece incompleto: no se ha marcado'); e.target.tel.focus(); return; }
     b.provs[c] = { on: true, provId: pr ? pr.id : '', nombre, tel: f.tel, notas: f.notas, ...out, modo: conModo ? modo : undefined, mas: !!f.mas, ...(manual ? { menu: f.menu, menuLink: mLink, menuId: mId, menuNombre: mNom } : {}), base, importe: imp };
@@ -857,7 +866,17 @@ function viewAjustes(v) {
   $$('[data-p]', v).forEach(el => el.addEventListener('input', () => { db.profile[el.dataset.p] = el.value; save(); }));
   $('#pmethod', v).onchange = e => localStorage.setItem('eas.phoneMethod', e.target.value);
   $('#sigf', v).onchange = e => { const f = e.target.files[0]; if (f) imageToSig(f); };
-  $('#impf', v).onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.bodas || !d.plantillas) throw 0; if (!confirm('Se sustituirán TODOS los datos de este móvil por los de la copia. ¿Continuar?')) { e.target.value = ''; return; } db = Object.assign(defaults(), d); save(); toast('Copia importada'); refresh(); } catch (x) { toast('Archivo no válido'); } }); };
+  $('#impf', v).onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => {
+      let d; try { d = JSON.parse(t); } catch (x) { d = null; }
+      const ok = d && typeof d === 'object' && !Array.isArray(d) && Array.isArray(d.bodas) && Array.isArray(d.plantillas) && ['tareas', 'contratos', 'notas', 'proveedores', 'tarifas', 'diario'].every(k => d[k] === undefined || Array.isArray(d[k]));
+      if (!ok) { toast('Archivo no válido: no se ha cambiado nada'); e.target.value = ''; return; }
+      if (!confirm('Se sustituirán TODOS los datos de este móvil por los de la copia (' + d.bodas.length + ' boda' + (d.bodas.length === 1 ? '' : 's') + '). Antes se guarda una copia de lo actual por seguridad. ¿Continuar?')) { e.target.value = ''; return; }
+      try { localStorage.setItem(KEY + '.antes-de-importar', JSON.stringify(db)); } catch (x) { if (!confirm('No hay espacio para guardar la copia de seguridad previa. ¿Importar de todos modos?')) { e.target.value = ''; return; } }
+      db = normalizar(d); save(); toast('Copia importada'); refresh();
+    });
+  };
 }
 function trimCanvas(c) {
   const ctx = c.getContext('2d'), { width: w, height: h } = c, d = ctx.getImageData(0, 0, w, h).data;
@@ -1091,8 +1110,7 @@ const MAX_ARCH = 500 * 1024;
 let provQ = '', provZona = '', provOpen = {};
 function parseImporte(v) {
   v = String(v || '').trim().replace(/[€\s]/g, ''); if (!v) return null;
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.');
-  const n = parseFloat(v); return isNaN(n) ? null : n;
+  const n = numEs(v); return isNaN(n) ? null : n;
 }
 function provListHTML() {
   if (!db.proveedores.length) return `<div class="empty">Aún no hay proveedores.<br>Pulsa + para añadir el primero.</div>`;

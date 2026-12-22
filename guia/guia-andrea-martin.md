@@ -101,6 +101,8 @@ Un punto pequeño arriba a la derecha (frente al interruptor de modo claro/oscur
 
 ## 11. Ajustes y copia de seguridad
 - Perfil, firma, historial de cambios y copia de seguridad.
+- **Importar una copia es seguro**: la app comprueba que el archivo sea válido antes de tocar nada y, antes de sustituir los datos, guarda aparte una copia de lo que había en el móvil. La copia exportada contiene DNI, firma y PIN cifrados: guárdala como un documento sensible.
+- **Importes**: se pueden escribir como `1.250,50`, `120,50` o `120.50`; la app entiende los tres.
 - **Acceso**: cambiar mi PIN, reiniciar el PIN del otro y cerrar sesión (punto 2).
 - Indicador de **espacio usado** del móvil.
 - **Todos los borrados piden confirmación** (tareas y citas, notas del diario, bodas, contratos, plantillas, proveedores, tarifas, categorías, firma guardada, archivo adjunto) y la app avisa claramente antes de importar una copia de seguridad, que sustituye todos los datos del móvil.

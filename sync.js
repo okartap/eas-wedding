@@ -48,7 +48,7 @@ const Sync = (() => {
         ids.add(item.id); const c = clean(item), s = stable(c);
         if (k[item.id] !== s) { k[item.id] = s; fs.collection(col).doc(item.id).set(c).catch(() => { delete k[item.id]; S.status = 'sin conexión'; }); }
       });
-      Object.keys(k).forEach(id => { if (!ids.has(id)) { delete k[id]; fs.collection(col).doc(id).delete().catch(() => { }); } });
+      Object.keys(k).forEach(id => { if (!ids.has(id)) { const prev = k[id]; delete k[id]; fs.collection(col).doc(id).delete().catch(() => { k[id] = prev; S.status = 'sin conexión'; setTimeout(flush, 15000); }); } });
     });
     const p = clean(db.profile || {}), ps = stable(p);
     if (known.profile !== ps) { known.profile = ps; fs.collection('ajustes').doc('profile').set(p).catch(() => { known.profile = null; }); }
