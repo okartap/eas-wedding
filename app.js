@@ -87,15 +87,15 @@ const HITOS = [
   [-9, 'Reservar fotografía y vídeo'], [-9, 'Reservar catering'], [-8, 'Reservar música / DJ'], [-8, 'Decoración y floristería'],
   [-6, 'Vestido y trajes: primera prueba'], [-6, 'Invitaciones y save the date'], [-4, 'Cerrar lista de invitados'], [-4, 'Prueba y cierre de menú'],
   [-3, 'Transporte y alojamiento'], [-2, 'Distribución de mesas'], [-2, 'Pruebas finales'], [-1, 'Confirmar proveedores y horarios'],
-  ['d-14', 'Enviar timeline del día a proveedores'], ['d-7', 'Reunión final con la pareja y pagos finales'], ['d-1', 'Revisión del espacio'],
-  ['d0', 'Coordinación del día de la boda'], ['d+7', 'Cierre: cobro final y feedback']
+  ['d-14', 'Enviar timeline del día a proveedores'], ['d-7', 'Reunión final con la pareja'], ['d-1', 'Revisión del espacio'],
+  ['d0', 'Coordinación del día de la boda'], ['d+7', 'Feedback y cierre con los novios']
 ];
 
 /* ---------- Servicios de Ea’s Wedding ---------- */
 const HITOS_DIAB = [
   [-1, 'Reunión de inicio y revisión de lo organizado por los novios'], ['d-28', 'Recopilar los contactos de todos los proveedores'],
   ['d-21', 'Crear el timing del evento'], ['d-14', 'Enviar el timing a proveedores y confirmar horarios'],
-  ['d-7', 'Reunión final con la pareja'], ['d-1', 'Revisión del espacio'], ['d0', 'Coordinación del día de la boda'], ['d+7', 'Cierre: cobro final y feedback']
+  ['d-7', 'Reunión final con la pareja'], ['d-1', 'Revisión del espacio'], ['d0', 'Coordinación del día de la boda'], ['d+7', 'Feedback y cierre con los novios']
 ];
 const SERV_DEF = 'Organización Integral';
 const SERVICIOS = {
@@ -199,12 +199,14 @@ function dayLabel(d) {
   if (d === t) return 'Hoy'; if (d === addDays(t, 1)) return 'Mañana';
   return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
 }
+// Una boda se da por terminada una semana después de su fecha (deja ese margen para el feedback y el cierre).
+const bodaTerminada = id => { const b = id && bodaById(id); return !!(b && b.fecha && addDays(b.fecha, 7) < todayISO()); };
 let dayOpen = {}; // días desplegados (por defecto: todos cerrados)
 function viewInicio(v) {
   const t = todayISO();
   let body = '';
   if (agendaMode === 'lista') {
-    const items = allItems();
+    const items = allItems().filter(i => !(i.kind === 't' && bodaTerminada(i.bodaId)));
     const late = items.filter(i => i.kind === 't' && !i.hecha && i.fecha && i.fecha < t);
     const up = items.filter(i => (i.kind === 'b' ? i.fecha >= t : !i.hecha && i.fecha && i.fecha >= t));
     const nodate = items.filter(i => i.kind === 't' && !i.hecha && !i.fecha);
@@ -241,7 +243,7 @@ function calendarHTML() {
   for (let d = 1; d <= days; d++) {
     const k = `${y}-${pad(m)}-${pad(d)}`; const its = by[k] || [];
     const wed = its.some(i => i.kind === 'b');
-    cells += `<button class="${k === t ? 'today' : ''} ${k === selDay ? 'sel' : ''} ${wed ? 'wed' : ''}" data-act="selDay" data-id="${k}">${d}${its.length && !wed ? '<i></i>' : ''}</button>`;
+    cells += `<button class="${k === t ? 'today' : ''} ${k === selDay ? 'sel' : ''} ${wed ? 'wed' : ''} ${wed && k < t ? 'past' : ''}" data-act="selDay" data-id="${k}">${d}${its.length && !wed ? '<i></i>' : ''}</button>`;
   }
   const sel = (by[selDay] || []);
   return `<div class="cal-head"><button data-act="calPrev">‹</button><h3>${esc(fmtDate(calMonth + '-01', { month: 'long', year: 'numeric' }))}</h3><button data-act="calNext">›</button></div>
@@ -409,7 +411,10 @@ function provBlock(b) {
     ${PROV_BODA.map((c, i) => { const x = P[c] || {}; return `<div class="row ${x.on ? 'done' : ''}" style="${x.on ? 'text-decoration:none' : ''}" data-act="provBoda" data-id="${b.id}" data-c="${i}"><span class="bx ${x.on ? 'on' : ''}">${x.on ? '✓' : ''}</span><div class="main"><div class="t" style="${x.on ? 'text-decoration:none;color:var(--text)' : ''}">${esc(c)}</div><div class="s">${x.on ? esc([(x.provId && provById(x.provId) ? provById(x.provId).nombre : x.nombre), x.importe ? fmtMoney(x.importe) : ''].filter(Boolean).join(' · ') || 'Contratado') : 'Pendiente · pulsa para rellenar'}</div></div></div>`; }).join('')}
   </details>`;
 }
-const PROV_CAT = { 'Finca': 'Espacios y fincas', 'Restaurante': 'Restaurantes', 'Catering': 'Catering', 'Fotógrafo': 'Fotografía', 'Videógrafo': 'Vídeo', 'Florista': 'Floristería', 'Música iglesia': 'Música en directo', 'DJ': 'DJ', 'Montaje escenario': 'Montaje y escenarios', 'Grupo música cóctel': 'Música en directo', 'Grupo música barra libre': 'Música en directo', 'Maquilladora': 'Maquillaje y peluquería', 'Peluquera': 'Maquillaje y peluquería', 'Traje de novia': 'Vestidos y trajes', 'Joyas': 'Joyería', 'Zapatos': 'Calzado', 'Traje de novio': 'Vestidos y trajes', 'Iluminación': 'Iluminación y sonido', 'Mesa dulce': 'Tartas y dulces', 'Mesa glitter': 'Mesa glitter', 'Recena': 'Recena' };
+const PROV_CAT = { 'Finca': 'Espacios y fincas', 'Restaurante': 'Restaurantes', 'Catering': 'Catering', 'Fotógrafo': 'Fotografía', 'Videógrafo': 'Vídeo', 'Florista': 'Floristería', 'Música iglesia': 'Grupo música iglesia', 'DJ': 'DJ', 'Montaje escenario': 'Montaje y escenarios', 'Grupo música cóctel': 'Grupo de música', 'Grupo música barra libre': 'Grupo de música', 'Maquilladora': 'Maquillaje y peluquería', 'Peluquera': 'Maquillaje y peluquería', 'Traje de novia': 'Vestidos y trajes', 'Joyas': 'Joyería', 'Zapatos': 'Calzado', 'Traje de novio': 'Vestidos y trajes', 'Iluminación': 'Iluminación y sonido', 'Mesa dulce': 'Tartas y dulces', 'Mesa glitter': 'Mesa glitter', 'Recena': 'Recena' };
+
+const PARA_BODA = { 'Grupo música cóctel': ['Cóctel', 'Ambos'], 'Grupo música barra libre': ['Barra libre', 'Ambos'] };
+const paraOk = (c, p) => !PARA_BODA[c] || !p.para || PARA_BODA[c].includes(p.para);
 // Deja en el directorio de Proveedores las categorías que usa la lista de la boda (una sola vez, sin duplicar).
 function ensureProvCats() {
   const c = [...cats()], falta = [...new Set(Object.values(PROV_CAT))].filter(n => !c.some(x => fold(x) === fold(n)));
@@ -422,7 +427,7 @@ function provBodaForm(bid, i, opt = {}) {
   b.provs = b.provs || {}; const x = b.provs[c] || {};
   const cat = PROV_CAT[c], catOk = cat && cats().some(k => k === cat);
   const sel0 = opt.prov || x.provId || (x.nombre ? '__cur' : '');
-  const optHTML = p => `<option value="${p.id}">${esc(p.nombre)}${p.ciudad ? ' · ' + esc(p.ciudad) : ''}</option>`;
+  const optHTML = p => `<option value="${p.id}">${esc(p.nombre)}${p.ciudad ? ' · ' + esc(p.ciudad) : ''}${p.para ? ' · ' + esc(p.para) : ''}</option>`;
   const manual = MANUAL.includes(c), persona0 = PERSONA.includes(c), conModo = MODO.includes(c), cf = PERSONA_CFG[c];
   let modo = conModo && x.modo === 'persona' ? 'persona' : 'total';
   const persona = () => persona0 || (conModo && modo === 'persona');
@@ -477,10 +482,10 @@ function provBodaForm(bid, i, opt = {}) {
     if (all) {
       const g = {}; list.forEach(p => (g[p.categoria || 'Sin categoría'] ||= []).push(p));
       h += Object.keys(g).sort((m, n) => m.localeCompare(n, 'es')).map(k => `<optgroup label="${esc(k)}">${g[k].map(optHTML).join('')}</optgroup>`).join('');
-    } else h += list.filter(p => p.categoria === cat).map(optHTML).join('');
+    } else h += list.filter(p => p.categoria === cat && paraOk(c, p)).map(optHTML).join('');
     h += '<option value="__new">＋ Añadir proveedor nuevo…</option>';
     sel.innerHTML = h; sel.value = [...sel.options].some(o => o.value === prev) ? prev : '';
-    const n = all ? 0 : list.filter(p => p.categoria === cat).length;
+    const n = all ? 0 : list.filter(p => p.categoria === cat && paraOk(c, p)).length;
     hint.innerHTML = all ? (catOk && c !== 'Otros' ? 'Se muestran todos tus proveedores. <u data-k="cat" style="cursor:pointer">Ver solo «' + esc(cat) + '»</u>' : 'Se muestran todos tus proveedores.')
       : (n ? '' : 'Aún no tienes proveedores de «' + esc(cat) + '». ') + 'Se muestran los de «' + esc(cat) + '». <u data-k="all" style="cursor:pointer">Ver todas las categorías</u>';
   };
@@ -585,17 +590,24 @@ function hitoList(b) {
     if (f < t) f = t;
     const tipo = /^Reuni/i.test(titulo) ? 'cita' : /visit|prueba|revisi[óo]n del espacio/i.test(titulo) ? 'visita' : 'tarea';
     return { titulo, fecha: f, tipo };
-  });
+  }).concat([{ titulo: COBRO_T, cobro: true, fecha: addDays(b.fecha, -7), tipo: 'pago' }]);
+}
+const COBRO_T = 'Cobro del 50 % restante';
+const COBRO_DIAS = [7, 3, 1]; // avisos: faltan 7, 3 y 1 día para la boda; todos se cierran al pulsar «cobrado» en uno
+function cobroTareas(b) {
+  const t = todayISO(), L = COBRO_DIAS.map(n => ({ n, fecha: addDays(b.fecha, -n) })).filter(x => x.fecha >= t);
+  if (!L.length) L.push({ n: 0, fecha: t });
+  return L.map(x => ({ titulo: 'Cobrar el 50 % restante' + (x.n ? ' · faltan ' + x.n + (x.n === 1 ? ' día' : ' días') : ''), fecha: x.fecha, tipo: 'pago', grupo: 'cobro:' + b.id }));
 }
 function crearHitos(b, lista) {
-  (lista || hitoList(b)).forEach(h => db.tareas.push({ id: uid(), titulo: h.titulo, fecha: h.fecha, hora: '', tipo: h.tipo || 'tarea', asignado: 'Ambos', bodaId: b.id, hecha: false, notas: '' }));
+  (lista || hitoList(b)).flatMap(h => h.cobro ? cobroTareas(b) : [h]).forEach(h => db.tareas.push({ id: uid(), titulo: h.titulo, fecha: h.fecha, hora: '', tipo: h.tipo || 'tarea', asignado: 'Ambos', bodaId: b.id, hecha: false, notas: '', ...(h.grupo ? { grupo: h.grupo } : {}) }));
 }
 // Hoja para elegir qué hitos se añaden a la boda (ninguno viene marcado) y con qué fecha.
 function hitosSheet(b) {
   if (!b.fecha) { toast('Pon primero la fecha de la boda para proponer fechas'); return; }
   const ya = new Set(db.tareas.filter(t => t.bodaId === b.id).map(t => fold(t.titulo)));
   const L = hitoList(b);
-  const row = (h, i) => { const dup = ya.has(fold(h.titulo)); return `<div class="pv" style="${dup ? 'opacity:.5' : ''}"><label class="check" style="flex:1"><input type="checkbox" name="h${i}" ${dup ? 'disabled' : ''}> ${esc(h.titulo)}${dup ? ' <span class="muted">(ya está)</span>' : ''}</label><input type="date" name="d${i}" value="${esc(h.fecha)}" style="max-width:150px" ${dup ? 'disabled' : ''}></div>`; };
+  const row = (h, i) => { const dup = h.cobro ? db.tareas.some(t => t.bodaId === b.id && t.grupo === 'cobro:' + b.id) : ya.has(fold(h.titulo)); if (h.cobro) return `<div class="pv" style="${dup ? 'opacity:.5' : ''}"><label class="check" style="flex:1"><input type="checkbox" name="h${i}" ${dup ? 'disabled' : ''}> ${esc(COBRO_T)}<br><span class="muted">3 avisos: faltan 7, 3 y 1 día${dup ? ' (ya está)' : ''}</span></label></div>`; return `<div class="pv" style="${dup ? 'opacity:.5' : ''}"><label class="check" style="flex:1"><input type="checkbox" name="h${i}" ${dup ? 'disabled' : ''}> ${esc(h.titulo)}${dup ? ' <span class="muted">(ya está)</span>' : ''}</label><input type="date" name="d${i}" value="${esc(h.fecha)}" style="max-width:150px" ${dup ? 'disabled' : ''}></div>`; };
   const s = openSheet(`<h3>Hitos de la boda</h3>
     <p class="hint" style="text-align:center">Marca los que queréis usar. La fecha es una propuesta calculada desde el día de la boda: se puede cambiar aquí o después en cada tarea.</p>
     <form id="hsf" novalidate>
@@ -610,7 +622,7 @@ function hitosSheet(b) {
   $('#hnone', s).onclick = () => boxes().forEach(x => x.checked = false);
   $('#hsf', s).addEventListener('submit', e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), sel = [];
-    L.forEach((h, i) => { if (f['h' + i] === 'on') sel.push({ ...h, fecha: f['d' + i] || h.fecha }); });
+    L.forEach((h, i) => { if (f['h' + i] === 'on') sel.push(h.cobro ? h : { ...h, fecha: f['d' + i] || h.fecha }); });
     if ((f.xt || '').trim()) sel.push({ titulo: f.xt.trim(), fecha: f.xd || b.fecha, tipo: 'tarea' });
     if (!sel.length) { toast('No has marcado ningún hito'); return; }
     crearHitos(b, sel); log('Añadió ' + sel.length + ' hito' + (sel.length === 1 ? '' : 's') + ' a la boda de ' + coupleName(b)); save(); closeSheet(); toast(sel.length + ' hito' + (sel.length === 1 ? '' : 's') + ' añadido' + (sel.length === 1 ? '' : 's')); refresh();
@@ -919,7 +931,7 @@ const actions = {
   calPrev: () => moveMonth(-1), calNext: () => moveMonth(1),
   newTask: () => taskForm(agendaMode === 'mes' ? { fecha: selDay } : {}), newTaskBoda: id => taskForm({ bodaId: id }),
   editTask: id => taskForm(db.tareas.find(t => t.id === id)),
-  toggleTask: id => { const t = db.tareas.find(x => x.id === id); t.hecha = !t.hecha; log((t.hecha ? 'Completó' : 'Reabrió') + ' la tarea «' + t.titulo + '»'); save(); refresh(); if (t.hecha) diarioForm({}, { task: t }); },
+  toggleTask: id => { const t = db.tareas.find(x => x.id === id); t.hecha = !t.hecha; if (t.grupo) db.tareas.forEach(x => { if (x.grupo === t.grupo) x.hecha = t.hecha; }); log((t.hecha ? 'Completó' : 'Reabrió') + ' la tarea «' + t.titulo + '»'); save(); refresh(); if (t.hecha) diarioForm({}, { task: t }); },
   provBoda: (id, t) => provBodaForm(id, +t.dataset.c),
   toggleTheme: () => {
     const dark = document.documentElement.dataset.theme !== 'dark';
@@ -1099,9 +1111,18 @@ async function addToPhone(items) {
 }
 
 /* ---------- PROVEEDORES ---------- */
-const CAT_DEF = ['Espacios y fincas', 'Catering', 'Fotografía', 'Vídeo', 'Música en directo', 'DJ', 'Iluminación y sonido', 'Floristería', 'Decoración', 'Papelería e invitaciones', 'Tartas y dulces', 'Vestidos y trajes', 'Maquillaje y peluquería', 'Transporte', 'Otros'];
+const CAT_DEF = ['Espacios y fincas', 'Catering', 'Fotografía', 'Vídeo', 'Grupo de música', 'Grupo música iglesia', 'DJ', 'Iluminación y sonido', 'Floristería', 'Decoración', 'Papelería e invitaciones', 'Tartas y dulces', 'Vestidos y trajes', 'Maquillaje y peluquería', 'Transporte', 'Otros'];
 const cats = () => (db.profile.catProv && db.profile.catProv.length ? db.profile.catProv : CAT_DEF);
 const provById = id => db.proveedores.find(p => p.id === id);
+// Renombra la antigua categoría «Música en directo» a «Grupo de música» (también en los proveedores ya guardados).
+function migrarMusica() {
+  let ch = false;
+  if (db.profile.catProv) db.profile.catProv = db.profile.catProv.map(c => { if (c === 'Música en directo') { ch = true; return 'Grupo de música'; } return c; });
+  db.proveedores.forEach(p => { if (p.categoria === 'Música en directo') { p.categoria = 'Grupo de música'; ch = true; } });
+  db.tareas.forEach(t => { if (t.titulo === 'Cierre: cobro final y feedback') { t.titulo = 'Feedback y cierre con los novios'; ch = true; } else if (t.titulo === 'Reunión final con la pareja y pagos finales') { t.titulo = 'Reunión final con la pareja'; ch = true; } });
+  if (ch) localSave();
+}
+migrarMusica();
 ensureProvCats();
 const origen = p => [p.ciudad, p.provincia].filter(Boolean).join(', ');
 const tarifasDe = id => db.tarifas.filter(t => t.provId === id).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creada || '').localeCompare(a.creada || ''));
@@ -1145,14 +1166,16 @@ function provForm(p = {}, opt = {}) {
   const s = openSheet(`<h3>${p.id ? 'Editar' : 'Nuevo'} proveedor</h3><form id="pf">
     ${f('nombre', 'Nombre', 'required')}
     <label class="f"><span>Categoría</span><select name="categoria">${opts.map(c => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label class="f" id="parawrap" style="display:${cur === 'Grupo de música' ? '' : 'none'}"><span>¿Para qué momento?</span><select name="para">${['', 'Cóctel', 'Barra libre', 'Ambos'].map(x => `<option value="${x}" ${x === (p.para || '') ? 'selected' : ''}>${x || 'Sin indicar'}</option>`).join('')}</select></label>
     <div class="two">${f('ciudad', 'Ciudad o localidad')}<label class="f"><span>Provincia / zona</span><input name="provincia" list="provl" value="${esc(p.provincia || '')}"><datalist id="provl">${provs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     ${f('contacto', 'Persona de contacto')}<div class="two">${f('tel', 'Teléfono', 'type="tel"')}${f('email', 'Email', 'type="email"')}</div>
     ${f('web', 'Web o Instagram')}
     <label class="f"><span>Notas</span><textarea name="notas">${esc(p.notas || '')}</textarea></label>
     <p class="hint" style="text-align:center">Después de guardar, abre su ficha para añadir sus tarifas y dosieres.</p>
     <div class="btns"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button></div></form>`);
+  $('#pf', s).elements.categoria.addEventListener('change', e => { $('#parawrap', s).style.display = e.target.value === 'Grupo de música' ? '' : 'none'; });
   $('#pf', s).addEventListener('submit', e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); Object.keys(f).forEach(k => f[k] = f[k].trim());
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); Object.keys(f).forEach(k => f[k] = f[k].trim()); if (f.categoria !== 'Grupo de música') f.para = '';
     let rec; if (p.id) { rec = provById(p.id); Object.assign(rec, f); } else { rec = { id: uid(), ...f, creada: new Date().toISOString() }; db.proveedores.push(rec); }
     log((p.id ? 'Editó' : 'Añadió') + ' el proveedor «' + rec.nombre + '»'); save(); closeSheet(); if (opt.onSaved) { refresh(); opt.onSaved(rec); return; } location.hash = '#proveedor/' + rec.id; refresh();
   });
@@ -1173,7 +1196,7 @@ function viewProveedor(v, id) {
   v.innerHTML = `<a class="back" href="#proveedores">‹ Proveedores</a><div class="name" style="font-size:24px">${esc(p.nombre)}</div>
     <div class="countdown">${esc(origen(p) || 'Procedencia sin indicar')}</div>
     <div class="center" style="margin:10px 0"><span class="tag dark">${esc(p.categoria || 'Sin categoría')}</span></div>
-    <div class="card">${kv('Contacto', esc(p.contacto))}${kv('Teléfono', p.tel ? `<a href="tel:${esc(p.tel.replace(/\s/g, ''))}">${esc(p.tel)}</a>` : '')}${kv('Email', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '')}${kv('Web', p.web ? `<a href="${esc(webUrl(p.web))}" target="_blank" rel="noopener">${esc(p.web)}</a>` : '')}${kv('Notas', esc(p.notas))}</div>
+    <div class="card">${kv('Para', esc(p.para))}${kv('Contacto', esc(p.contacto))}${kv('Teléfono', p.tel ? `<a href="tel:${esc(p.tel.replace(/\s/g, ''))}">${esc(p.tel)}</a>` : '')}${kv('Email', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '')}${kv('Web', p.web ? `<a href="${esc(webUrl(p.web))}" target="_blank" rel="noopener">${esc(p.web)}</a>` : '')}${kv('Notas', esc(p.notas))}</div>
     <div class="btns"><button class="btn ghost sm" data-act="editProv" data-id="${id}">Editar</button><button class="btn danger sm" data-act="delProv" data-id="${id}">Eliminar</button></div>
     <h2>Historial de tarifas</h2><p class="hint" style="margin-top:-6px">De la más reciente a la más antigua</p>
     ${tf.length ? tf.map(tarifaHTML).join('') : '<div class="empty" style="padding:10px">Aún no hay tarifas</div>'}
