@@ -59,15 +59,18 @@ const Sync = (() => {
     let el = document.getElementById('login'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'login';
     el.innerHTML = `<form><div class="center"><img class="logo" src="${LOGO}" alt="Ea’s Wedding" onerror="this.remove()"></div>
-      <p class="sub">Inicia sesión para sincronizar los datos</p>
-      <label class="f"><span>Correo</span><input type="email" name="e" autocomplete="username" required></label>
-      <label class="f"><span>Contraseña</span><input type="password" name="p" autocomplete="current-password" required></label>
+      <p class="sub">Inicia sesión con tu cuenta de Google para sincronizar los datos</p>
       <p class="hint" id="lerr" style="color:var(--danger)">${msg || ''}</p>
-      <div class="btns"><button class="btn" type="submit">Entrar</button></div></form>`;
+      <div class="btns"><button class="btn" type="submit">Entrar con Google</button></div></form>`;
     document.body.appendChild(el);
     el.querySelector('form').onsubmit = e => {
-      e.preventDefault(); const f = new FormData(e.target);
-      auth.signInWithEmailAndPassword(f.get('e').trim(), f.get('p')).catch(() => { document.getElementById('lerr').textContent = 'Correo o contraseña incorrectos'; });
+      e.preventDefault(); const err = document.getElementById('lerr'); err.textContent = '';
+      const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+      auth.signInWithPopup(prov).catch(x => {
+        if (x && (x.code === 'auth/popup-blocked' || x.code === 'auth/operation-not-supported-in-this-environment')) return auth.signInWithRedirect(prov);
+        if (x && x.code === 'auth/popup-closed-by-user') return;
+        err.textContent = 'No se pudo entrar con Google. Inténtalo de nuevo.';
+      });
     };
   }
   S.signOut = () => { try { return auth && auth.signOut(); } catch (e) { } };
@@ -79,6 +82,8 @@ const Sync = (() => {
     } catch (e) { console.warn(e); S.enabled = false; return; }
     auth.onAuthStateChanged(u => {
       const l = document.getElementById('login'); if (l) l.remove();
+      const permitidos = Object.keys(cfg.users || {});
+      if (u && permitidos.length && !permitidos.includes((u.email || '').toLowerCase())) { auth.signOut(); loginScreen('Esta cuenta no tiene acceso a la app.'); return; }
       if (u) { S.user = (cfg.users || {})[(u.email || '').toLowerCase()] || u.email; S.status = 'conectando…'; listen(); if (window.Lock) Lock.init(); }
       else { S.user = null; stop(); const k = document.getElementById('lock'); if (k) k.remove(); loginScreen(); }
       refresh();
